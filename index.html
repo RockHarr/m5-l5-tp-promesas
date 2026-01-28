@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <!-- =======================================================
+       Promise Lab — Ejercicio Promesas (ES6+)
+       - 1) Promesa + setTimeout (simula DB) -> resolve(Persona)
+       - 2) Promesa hora / error según segundos (par/impar + umbral 30)
+       - 3) Promesa con bloque pesado (bloquea UI) + explicación del delay
+       Requisitos extra portafolio:
+       - UI dark moderna, accesible, sin dependencias
+       - Toasts propios (no alert())
+       - Resets por sección + reset total
+  ======================================================== -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Ejercicio Promesas ES6+: DB simulada, hora condicional por segundos, bloqueo del hilo principal."
+    />
+    <title>Promise Lab — Promesas (ES6+)</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+
+  <body>
+    <!-- Skip link: accesibilidad para teclado -->
+    <a class="skip" href="#main">Saltar al contenido</a>
+
+    <!-- Header fijo: título + estado general -->
+    <header class="top">
+      <div class="wrap top__inner">
+        <!-- Marca / título -->
+        <div class="brand" aria-label="Cabecera">
+          <span class="brand__sig" aria-hidden="true"></span>
+          <div>
+            <p class="brand__title">Promise Lab</p>
+            <p class="brand__sub">
+              Promesas · resolve/reject · setTimeout · bloqueo del hilo
+            </p>
+          </div>
+        </div>
+
+        <!-- Estado (aria-live para feedback accesible) -->
+        <div class="hud" aria-live="polite" aria-atomic="true">
+          <span class="hud__pill" id="statusPill">Listo</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main: tarjetas con las 3 promesas -->
+    <main id="main" class="wrap">
+      <!-- Hero: explicación breve -->
+      <section class="hero" aria-label="Introducción">
+        <h1 class="hero__h1">
+          Promesas en acción <span class="hero__glow">sin frameworks</span>
+        </h1>
+        <p class="hero__p">
+          Simulamos latencia (DB), reglas de resolución/rechazo con la hora del
+          sistema, y un bloqueo intencional para entender por qué se “atrasan”
+          los logs.
+        </p>
+      </section>
+
+      <!-- Grid responsive: 3 cards -->
+      <section class="grid" aria-label="Ejercicios">
+        <!-- =========================
+           1) PROMESA: DB simulada
+      ========================== -->
+        <article class="card" aria-labelledby="t1">
+          <header class="card__head">
+            <h2 id="t1" class="card__title">
+              1) “Petición a Base de Datos” (resolve → Persona)
+            </h2>
+            <p class="card__desc">
+              Promesa con <code>setTimeout</code>. En <code>resolve</code> se
+              entrega un objeto de la clase <strong>Persona</strong>.
+            </p>
+          </header>
+
+          <div class="card__body">
+            <!-- Form: datos para construir la Persona -->
+            <form class="form" id="formDb" novalidate>
+              <div class="field">
+                <label class="label" for="pNombre">Nombre</label>
+                <input
+                  class="input"
+                  id="pNombre"
+                  placeholder="Ej: Camila Rojas"
+                />
+                <p class="error" id="errNombre" aria-live="polite"></p>
+              </div>
+
+              <div class="row">
+                <div class="field grow">
+                  <label class="label" for="pEdad">Edad</label>
+                  <input
+                    class="input"
+                    id="pEdad"
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="Ej: 28"
+                  />
+                  <p class="error" id="errEdad" aria-live="polite"></p>
+                </div>
+
+                <div class="field grow">
+                  <label class="label" for="pEmail">Email</label>
+                  <input
+                    class="input"
+                    id="pEmail"
+                    type="email"
+                    placeholder="ejemplo@correo.com"
+                  />
+                  <p class="error" id="errEmail" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="field grow">
+                  <label class="label" for="pSaldo">Saldo</label>
+                  <input
+                    class="input"
+                    id="pSaldo"
+                    type="number"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="Ej: 150000"
+                  />
+                  <p class="help">
+                    Dato extra para que “Persona” tenga “todos sus datos”.
+                  </p>
+                </div>
+
+                <div class="field grow">
+                  <label class="label" for="dbLatency">Latencia simulada</label>
+                  <select class="input" id="dbLatency">
+                    <option value="1200">1.2s</option>
+                    <option value="2200" selected>2.2s</option>
+                    <option value="3500">3.5s</option>
+                  </select>
+                  <p class="help">Se muestra cuenta regresiva visible.</p>
+                </div>
+              </div>
+
+              <!-- Acciones -->
+              <div class="row">
+                <button class="btn btn--primary" type="submit" id="btnDbRun">
+                  Consultar “BD”
+                </button>
+                <button class="btn btn--ghost" type="button" id="btnDbReset">
+                  Reiniciar
+                </button>
+              </div>
+            </form>
+
+            <!-- Indicador visual de carga -->
+            <div class="meter" aria-label="Estado de carga">
+              <div class="meter__bar" id="dbBar" style="width: 0%"></div>
+              <p class="meter__txt" id="dbMeterText">—</p>
+            </div>
+
+            <!-- Salida: objeto Persona -->
+            <div class="out" aria-label="Salida promesa DB">
+              <p class="out__label">Salida</p>
+              <pre class="out__box" id="outDb">—</pre>
+            </div>
+          </div>
+        </article>
+
+        <!-- =========================
+           2) PROMESA: hora condicional
+      ========================== -->
+        <article class="card" aria-labelledby="t2">
+          <header class="card__head">
+            <h2 id="t2" class="card__title">
+              2) Hora del sistema (resolve / reject por segundos)
+            </h2>
+            <p class="card__desc">
+              Regla: si segundos &gt; 30 → PAR resuelve, IMPAR rechaza. Si
+              segundos ≤ 30 → IMPAR resuelve, PAR rechaza.
+            </p>
+          </header>
+
+          <div class="card__body">
+            <!-- Controles -->
+            <div class="row">
+              <button class="btn btn--primary" id="btnHora">
+                Evaluar ahora
+              </button>
+              <button class="btn btn--ghost" id="btnHoraReset" type="button">
+                Reiniciar
+              </button>
+            </div>
+
+            <!-- Mini panel de “estado actual” -->
+            <div class="panel" aria-label="Estado actual del reloj">
+              <div class="panel__item">
+                <p class="panel__k">Segundos actuales</p>
+                <p class="panel__v" id="secNow">—</p>
+              </div>
+              <div class="panel__item">
+                <p class="panel__k">Par / Impar</p>
+                <p class="panel__v" id="secParity">—</p>
+              </div>
+              <div class="panel__item">
+                <p class="panel__k">Umbral</p>
+                <p class="panel__v" id="secRule">—</p>
+              </div>
+            </div>
+
+            <!-- Salida -->
+            <div class="out" aria-label="Salida promesa hora">
+              <p class="out__label">Salida</p>
+              <pre class="out__box" id="outHora">—</pre>
+            </div>
+          </div>
+        </article>
+
+        <!-- =========================
+           3) PROMESA: bloque pesado
+      ========================== -->
+        <article class="card" aria-labelledby="t3">
+          <header class="card__head">
+            <h2 id="t3" class="card__title">
+              3) Bloque pesado (UI lenta + delay en consola)
+            </h2>
+            <p class="card__desc">
+              Se ejecuta un bloque de código suficientemente pesado para
+              enlentecer el navegador. Observa el retraso de logs y eventos.
+            </p>
+          </header>
+
+          <div class="card__body">
+            <!-- Controles de “carga” -->
+            <form class="form" id="formHeavy" novalidate>
+              <div class="field">
+                <label class="label" for="heavyMs"
+                  >Duración del bloqueo (ms)</label
+                >
+                <input
+                  class="input"
+                  id="heavyMs"
+                  type="number"
+                  min="200"
+                  step="100"
+                  inputmode="numeric"
+                  value="1800"
+                />
+                <p class="help">
+                  200–4000ms recomendado (más alto = más freeze).
+                </p>
+              </div>
+
+              <div class="row">
+                <button class="btn btn--primary" type="submit">
+                  Ejecutar carga
+                </button>
+                <button class="btn btn--ghost" type="button" id="btnHeavyReset">
+                  Reiniciar
+                </button>
+              </div>
+            </form>
+
+            <!-- Consola visible: para ver el “delay” sin depender solo de DevTools -->
+            <div class="out" aria-label="Consola en pantalla">
+              <p class="out__label">Consola</p>
+              <pre class="out__box out__box--mono" id="outHeavy">—</pre>
+            </div>
+
+            <!-- Explicación breve -->
+            <p class="hint">
+              Pista: JS corre en un hilo principal. Si lo bloqueas con un loop
+              pesado, se atrasan los <code>console.log</code>, los timers y el
+              render.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- Reset total -->
+      <section class="actions" aria-label="Acciones globales">
+        <button class="btn" id="btnResetAll" type="button">
+          Reiniciar TODO
+        </button>
+      </section>
+    </main>
+
+    <!-- Footer: créditos -->
+    <footer class="foot">
+      <div class="wrap foot__inner">
+        <p class="foot__line">
+          Portafolio de clase — <strong>Rockwell Harrison Hernández</strong>
+        </p>
+        <p class="foot__line foot__muted">
+          Vanilla · Accesible · Sin dependencias
+        </p>
+      </div>
+    </footer>
+
+    <!-- Toasts bonitos (sin dependencias) -->
+    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
